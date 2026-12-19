@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>DORI – THREADS OF WINTER</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+    }
+  }
+  </script>
+  <script src="https://www.gstatic.com/pillowfort/touch-gamepad/v1.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'SpectralBold';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    :root {
+      --saffron: #f0932b;
+      --marigold: #f6b93b;
+      --terracotta: #c44536;
+      --indigo: #1b263b;
+      --indigo-deep: rgba(16, 22, 36, 0.86);
+      --cream: #fcf5e5;
+      --parchment: #f5e6c8;
+      --teal: #1e847f;
+      --border-gold: rgba(246, 185, 59, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1a1412;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: var(--cream);
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Title Screen Overlay */
+    #title-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, rgba(28, 22, 18, 0.08) 0%, rgba(16, 18, 30, 0.42) 100%);
+      padding: 20px;
+      pointer-events: auto;
+      text-align: center;
+    }
+
+    .title-card {
+      background: linear-gradient(160deg, rgba(24, 30, 48, 0.86), rgba(38, 24, 20, 0.88));
+      border: 2px solid var(--border-gold);
+      border-radius: 18px;
+      padding: 28px 34px;
+      max-width: 560px;
+      width: 100%;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(246, 185, 59, 0.08);
+      backdrop-filter: blur(6px);
+    }
+
+    .title-kicker {
+      font-size: 13px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--marigold);
+      margin-bottom: 6px;
+    }
+
+    .title-main {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.08;
+      margin: 0;
+      color: var(--cream);
+      text-shadow: 0 3px 14px rgba(0, 0, 0, 0.75);
+    }
+
+    .title-tagline {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: clamp(16px, 2.2vw, 20px);
+      color: var(--marigold);
+      margin: 8px 0 22px;
+      letter-spacing: 0.04em;
+    }
+
+    .menu-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 16px;
+      padding: 11px 22px;
+      min-height: 44px;
+      min-width: 220px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-gold);
+      background: rgba(27, 38, 59, 0.85);
+      color: var(--cream);
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    .btn:hover, .btn:focus-visible {
+      transform: translateY(-1px);
+      background: rgba(45, 62, 92, 0.95);
+      box-shadow: 0 4px 16px rgba(246, 185, 59, 0.28);
+      outline: none;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #e07a24, #c44536);
+      border-color: #ffd166;
+      font-weight: 700;
+      font-size: 18px;
+      box-shadow: 0 6px 22px rgba(224, 122, 36, 0.35);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #ef8b32, #d45242);
+    }
+
+    .btn-small {
+      min-width: auto;
+      min-height: 38px;
+      padding: 7px 13px;
+      font-size: 14px;
+    }
+
+    .controls-strip {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(252, 245, 229, 0.16);
+      font-size: 13px;
+      color: rgba(252, 245, 229, 0.86);
+      line-height: 1.55;
+    }
+
+    /* HUD Bar */
+    #hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .hud-plate {
+      background: var(--indigo-deep);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(4px);
+    }
+
+    #objective-box {
+      max-width: min(390px, 56vw);
+    }
+
+    #chapter-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--marigold);
+      margin-bottom: 3px;
+    }
+
+    #objective-text {
+      font-size: 15px;
+      line-height: 1.35;
+      color: var(--cream);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    }
+
+    #hud-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      padding: 8px 12px;
+      background: var(--indigo-deep);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+
+    .stat-val {
+      color: var(--marigold);
+      font-weight: 700;
+    }
+
+    /* Interaction Prompt */
+    #interact-prompt {
+      position: fixed;
+      left: 50%;
+      bottom: max(92px, 14vh);
+      transform: translateX(-50%);
+      z-index: 15;
+      background: linear-gradient(135deg, rgba(27, 38, 59, 0.94), rgba(44, 28, 22, 0.94));
+      border: 2px solid var(--marigold);
+      border-radius: 999px;
+      padding: 10px 20px;
+      font-size: 15px;
+      color: var(--cream);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+    }
+
+    .key-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 6px;
+      border-radius: 6px;
+      background: var(--marigold);
+      color: #1b1512;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    /* Dialogue Overlay */
+    #dialogue-box {
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 25;
+      width: min(740px, calc(100vw - 32px));
+      background: linear-gradient(180deg, rgba(24, 30, 48, 0.95), rgba(32, 22, 18, 0.96));
+      border: 2px solid var(--marigold);
+      border-radius: 16px;
+      padding: 18px 22px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    #dialogue-speaker {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 19px;
+      color: var(--marigold);
+      margin-bottom: 6px;
+      letter-spacing: 0.03em;
+    }
+
+    #dialogue-text {
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--cream);
+      margin-bottom: 10px;
+    }
+
+    #dialogue-hint {
+      font-size: 12px;
+      color: rgba(246, 185, 59, 0.85);
+      text-align: right;
+    }
+
+    /* Toast Banner */
+    #toast-banner {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 26;
+      background: linear-gradient(135deg, rgba(224, 122, 36, 0.95), rgba(196, 69, 54, 0.95));
+      border: 2px solid #ffe08a;
+      border-radius: 12px;
+      padding: 10px 22px;
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 18px;
+      color: #fffdf7;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    /* Modals (Memory Book, Chapter Select, Pause, Mini-games) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      background: rgba(12, 14, 24, 0.74);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: linear-gradient(160deg, rgba(28, 35, 54, 0.97), rgba(40, 25, 20, 0.97));
+      border: 2px solid var(--border-gold);
+      border-radius: 16px;
+      padding: 22px 26px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 86dvh;
+      overflow-y: auto;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-title {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 26px;
+      color: var(--marigold);
+      margin: 0 0 10px;
+    }
+
+    .quilt-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .patch-tile {
+      border-radius: 12px;
+      padding: 12px 10px;
+      border: 2px dashed rgba(246, 185, 59, 0.35);
+      background: rgba(18, 22, 34, 0.65);
+      text-align: center;
+      transition: transform 0.15s ease;
+    }
+
+    .patch-tile.unlocked {
+      border-style: solid;
+      border-color: #ffd166;
+      box-shadow: inset 0 0 18px rgba(255, 209, 102, 0.22);
+    }
+
+    .patch-icon {
+      font-size: 26px;
+      margin-bottom: 4px;
+    }
+
+    .patch-name {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 15px;
+      color: var(--cream);
+    }
+
+    .patch-region {
+      font-size: 12px;
+      color: rgba(252, 245, 229, 0.75);
+      margin-top: 2px;
+    }
+
+    .chapter-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .chapter-btn {
+      text-align: left;
+      padding: 12px 14px;
+      min-height: 62px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-gold);
+      background: rgba(22, 30, 46, 0.85);
+      color: var(--cream);
+      cursor: pointer;
+    }
+
+    .chapter-btn:hover {
+      background: rgba(44, 58, 86, 0.95);
+    }
+
+    .chapter-btn strong {
+      display: block;
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 16px;
+      color: var(--marigold);
+    }
+
+    .chapter-btn span {
+      font-size: 12px;
+      color: rgba(252, 245, 229, 0.82);
+    }
+
+    /* Mini-game Overlays */
+    #minigame-hud {
+      position: fixed;
+      left: 50%;
+      bottom: max(22px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 22;
+      width: min(520px, calc(100vw - 32px));
+      background: var(--indigo-deep);
+      border: 2px solid var(--marigold);
+      border-radius: 14px;
+      padding: 14px 18px;
+      pointer-events: auto;
+      text-align: center;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      margin: 6px 0;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f6b93b, #e07a24);
+      width: 0%;
+      transition: width 0.08s linear;
+    }
+
+    #dhol-track {
+      position: relative;
+      height: 48px;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 10px;
+      border: 1px solid rgba(246, 185, 59, 0.4);
+      margin: 10px 0;
+      overflow: hidden;
+    }
+
+    #dhol-zone {
+      position: absolute;
+      left: 16%;
+      top: 0;
+      bottom: 0;
+      width: 14%;
+      background: rgba(246, 185, 59, 0.28);
+      border-left: 2px solid #ffd166;
+      border-right: 2px solid #ffd166;
+    }
+
+    .dhol-note {
+      position: absolute;
+      top: 8px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffe588, #e07a24);
+      border: 2px solid #fff;
+      box-shadow: 0 0 12px rgba(255, 190, 64, 0.75);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    #dhol-zone.hit-flash {
+      background: rgba(255, 224, 120, 0.62);
+      box-shadow: 0 0 18px rgba(255, 209, 102, 0.85);
+    }
+
+    #dhol-feedback {
+      min-height: 22px;
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 16px;
+      color: #ffe08a;
+      margin: 4px 0 8px;
+    }
+
+    #dhol-beat-btn {
+      margin-top: 4px;
+      min-width: 210px;
+      font-size: 16px;
+    }
+
+    /* Kolam Interactive Tracing Board */
+    #kolam-board {
+      position: relative;
+      width: 280px;
+      height: 280px;
+      margin: 14px auto;
+      border-radius: 16px;
+      background: radial-gradient(circle at 50% 50%, rgba(124, 72, 42, 0.92), rgba(76, 44, 28, 0.96));
+      border: 2px solid var(--marigold);
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.45);
+      touch-action: none;
+    }
+
+    #kolam-svg, #kolam-grid {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #kolam-svg {
+      pointer-events: none;
+    }
+
+    .kolam-dot {
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      margin-left: -25px;
+      margin-top: -25px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 240, 184, 0.55);
+      background: rgba(255, 253, 245, 0.14);
+      color: var(--cream);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.14s ease, background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .kolam-dot.recommended {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 4px rgba(255, 209, 102, 0.45), 0 0 18px rgba(255, 209, 102, 0.85);
+      transform: scale(1.12);
+    }
+
+    .kolam-dot.lit {
+      background: radial-gradient(circle, #fffdf5, #ffd166);
+      border-color: #fffdf5;
+      color: #4a2812;
+      box-shadow: 0 0 16px rgba(255, 224, 138, 0.85);
+      transform: scale(1.0);
+    }
+
+    /* Ending Cinematic Overlay */
+    #ending-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: linear-gradient(180deg, rgba(16, 20, 34, 0.55) 0%, rgba(16, 18, 28, 0.88) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 28px 20px 36px;
+      pointer-events: auto;
+      text-align: center;
+    }
+
+    .ending-card {
+      max-width: 720px;
+      width: 100%;
+      background: rgba(22, 28, 44, 0.92);
+      border: 2px solid var(--marigold);
+      border-radius: 18px;
+      padding: 24px 28px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    /* Floating 3D-projected NPC Speech Bubble */
+    #npc-speech-bubble {
+      position: fixed;
+      z-index: 16;
+      transform: translate(-50%, -100%);
+      max-width: min(220px, 64vw);
+      background: rgba(252, 245, 229, 0.94);
+      color: #2c1e16;
+      border: 2px solid var(--saffron);
+      border-radius: 14px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      line-height: 1.25;
+      font-weight: 700;
+      text-align: center;
+      white-space: normal;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+
+    /* Memory Book Tabs */
+    .book-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0 12px;
+    }
+    .book-tab {
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border-gold);
+      background: rgba(20, 26, 42, 0.78);
+      color: var(--cream);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .book-tab.active {
+      background: linear-gradient(135deg, #e07a24, #c44536);
+      border-color: #ffd166;
+      font-weight: 700;
+    }
+
+    /* Festival Passport Stamps */
+    .passport-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+    .stamp-card {
+      border-radius: 12px;
+      padding: 10px;
+      border: 2px dashed rgba(246, 185, 59, 0.35);
+      background: rgba(16, 20, 34, 0.7);
+      text-align: center;
+    }
+    .stamp-card.stamped {
+      border-style: double;
+      border-width: 3px;
+      border-color: #ffd166;
+      background: linear-gradient(155deg, rgba(240, 147, 43, 0.28), rgba(20, 24, 38, 0.9));
+    }
+
+    /* Ba's Handwritten Letter Parchment */
+    .letter-card {
+      background: linear-gradient(165deg, #fbf0d9, #f0dbb4);
+      color: #3a2416;
+      border: 3px solid #c98a3c;
+      border-radius: 16px;
+      padding: 20px 24px;
+      max-width: 580px;
+      width: 100%;
+      max-height: 88dvh;
+      overflow-y: auto;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.72);
+    }
+    .letter-silhouette {
+      width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 14px rgba(58, 36, 22, 0.25);
+    }
+    .letter-voice {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-style: italic;
+      font-size: 15px;
+      color: #8c3b22;
+      margin: 0 0 10px;
+    }
+    .letter-body {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 15px;
+      line-height: 1.55;
+      color: #3a2416;
+      margin: 0 0 10px;
+    }
+    .letter-hook {
+      font-size: 13px;
+      color: #7c3818;
+      background: rgba(240, 147, 43, 0.16);
+      border-left: 3px solid #d97a29;
+      padding: 8px 10px;
+      border-radius: 6px;
+      margin: 10px 0 14px;
+    }
+
+    @media (max-width: 860px) {
+      #hud-top {
+        padding-left: 44px; /* Clear host top-left Play button on narrow/phone screens */
+      }
+      .title-card {
+        padding: 18px 20px;
+      }
+      #objective-box {
+        max-width: 52vw;
+      }
+      #objective-text {
+        font-size: 13px;
+      }
+      .stat-pill {
+        font-size: 12px;
+        padding: 6px 9px;
+      }
+    }
+
+    @media (max-height: 500px) {
+      #title-screen {
+        padding: 8px 16px;
+      }
+      .title-card {
+        padding: 12px 18px;
+        max-height: 94dvh;
+        overflow-y: auto;
+      }
+      .title-main {
+        font-size: 26px;
+      }
+      .title-tagline {
+        font-size: 14px;
+        margin: 4px 0 10px;
+      }
+      .menu-buttons {
+        gap: 6px;
+      }
+      .menu-buttons .btn {
+        min-height: 36px;
+        padding: 6px 16px;
+        font-size: 14px;
+      }
+      .controls-strip {
+        margin-top: 8px;
+        padding-top: 8px;
+        font-size: 11.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="ui-root">
+    <div id="hud-top" class="hidden">
+      <div id="objective-box" class="hud-plate">
+        <div id="chapter-label">Chapter 1 • Old Ahmedabad</div>
+        <div id="objective-text">Speak with Ba in the courtyard.</div>
+      </div>
+      <div id="hud-right">
+        <div id="collectible-pill" class="stat-pill hidden">
+          <span id="collectible-label">Threads</span>
+          <span id="collectible-val" class="stat-val">0/5</span>
+        </div>
+        <div class="stat-pill" id="warmth-pill" title="Warmth Stars &amp; Memory Feathers">
+          <span>★</span>
+          <span id="warmth-val" class="stat-val">0</span>
+          <span style="opacity:0.55;">|</span>
+          <span>🪶</span>
+          <span id="feather-val" class="stat-val">0/6</span>
+        </div>
+        <div class="stat-pill">
+          <span>Score</span>
+          <span id="score-val" class="stat-val">0</span>
+        </div>
+        <button id="btn-quilt" class="btn btn-small interactive" title="Memory Book &amp; Quilt (Q)">Quilt (0/5)</button>
+        <button id="btn-mute" class="btn btn-small interactive" title="Toggle Audio">Sound</button>
+        <button id="btn-pause" class="btn btn-small interactive" title="Pause (ESC)">Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="npc-speech-bubble" class="hidden"></div>
+
+  <button id="interact-prompt" class="hidden" type="button">
+    <span class="key-badge" id="interact-key">E</span>
+    <span id="interact-label">Interact</span>
+  </button>
+
+  <div id="dialogue-box" class="hidden" role="dialog" aria-live="polite">
+    <div id="dialogue-speaker">Ba</div>
+    <div id="dialogue-text"></div>
+    <div id="dialogue-hint">Press E / Space or Click to continue</div>
+  </div>
+
+  <div id="toast-banner" class="hidden"></div>
+
+  <!-- Mini-game HUD -->
+  <div id="minigame-hud" class="hidden"></div>
+
+  <!-- Title Screen -->
+  <div id="title-screen" data-gate="loading">
+    <div class="title-card">
+      <div class="title-kicker">A 3D Indian Winter Narrative Adventure</div>
+      <h1 class="title-main">DORI – THREADS OF WINTER</h1>
+      <div class="title-tagline">One Kite. Many Stories. One India.</div>
+      <div class="menu-buttons">
+        <button id="btn-new-game" class="btn btn-primary" type="button">New Game</button>
+        <button id="btn-continue" class="btn hidden" type="button">Continue Journey</button>
+        <button id="btn-play-ch2" class="btn" type="button">Chapter 2: The Warmth of Lohri</button>
+        <button id="btn-chapters" class="btn" type="button">Chapter Select</button>
+      </div>
+      <div class="controls-strip" id="title-controls-hint">
+        <strong>WASD</strong> Move &nbsp;•&nbsp; <strong>SHIFT</strong> Run &nbsp;•&nbsp; <strong>SPACE</strong> Jump &nbsp;•&nbsp; <strong>E</strong> Interact &nbsp;•&nbsp; <strong>Mouse Drag / Lock</strong> Camera &nbsp;•&nbsp; <strong>Q</strong> Quilt &nbsp;•&nbsp; <strong>ESC</strong> Pause
+      </div>
+    </div>
+  </div>
+
+  <!-- Chapter Select Modal -->
+  <div id="modal-chapters" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 class="modal-title">Select Chapter</h2>
+      <p style="margin:0 0 8px;font-size:14px;opacity:0.85;">Explore Old Ahmedabad or jump directly into any winter festival memory.</p>
+      <div class="chapter-list" id="chapter-list"></div>
+      <div style="text-align:right;">
+        <button id="btn-close-chapters" class="btn btn-small" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Memory Book & Quilt Modal -->
+  <div id="modal-quilt" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 class="modal-title">Ba's Memory Book &amp; Winter Quilt</h2>
+      <div class="book-tabs">
+        <button class="book-tab active" data-tab="quilt" type="button">Winter Quilt</button>
+        <button class="book-tab" data-tab="passport" type="button">Festival Passport</button>
+        <button class="book-tab" data-tab="letters" type="button">Ba's Letters &amp; Navratri</button>
+        <button class="book-tab" data-tab="attic" type="button">Ba's Attic (6 🪶)</button>
+      </div>
+      <div id="tab-quilt">
+        <p style="margin:0 0 8px;font-size:14px;opacity:0.88;">Each winter festival stitches a symbolic value patch onto Ba's handmade quilt.</p>
+        <div class="quilt-grid" id="quilt-grid"></div>
+        <div id="quilt-summary" style="font-size:14px;color:#f5e6c8;margin-bottom:14px;line-height:1.45;"></div>
+      </div>
+      <div id="tab-passport" class="hidden">
+        <p style="margin:0 0 8px;font-size:14px;opacity:0.88;">Collect Festival Passport stamps as you celebrate each region's winter traditions.</p>
+        <div class="passport-grid" id="passport-grid"></div>
+      </div>
+      <div id="tab-letters" class="hidden">
+        <div id="letters-list" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;"></div>
+      </div>
+      <div id="tab-attic" class="hidden">
+        <div id="attic-content" style="font-size:15px;line-height:1.55;margin-bottom:14px;"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <button id="btn-open-chapters-from-quilt" class="btn btn-small" type="button">Travel to Chapter</button>
+        <button id="btn-close-quilt" class="btn btn-small btn-primary" type="button">Resume</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Moral Choice Modal -->
+  <div id="modal-choice" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:480px;text-align:center;">
+      <h2 id="choice-speaker" class="modal-title" style="font-size:22px;">A Small Choice</h2>
+      <p id="choice-prompt" style="font-size:16px;line-height:1.5;margin:0 0 18px;"></p>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button id="btn-choice-0" class="btn btn-primary" type="button"></button>
+        <button id="btn-choice-1" class="btn" type="button"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ba's Handwritten Letter Modal -->
+  <div id="modal-letter" class="modal-backdrop hidden">
+    <div class="letter-card">
+      <div id="letter-kicker" style="font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:#9c4a1a;margin-bottom:4px;"></div>
+      <h2 id="letter-title" style="font-family:'SpectralBold',Georgia,serif;font-size:24px;color:#5a2812;margin:0 0 10px;"></h2>
+      <div id="letter-silhouette" class="letter-silhouette"></div>
+      <p id="letter-voice" class="letter-voice"></p>
+      <p id="letter-body-1" class="letter-body"></p>
+      <p id="letter-body-2" class="letter-body"></p>
+      <p id="letter-closing" class="letter-body" style="font-weight:700;text-align:right;"></p>
+      <div id="letter-hook" class="letter-hook"></div>
+      <div style="text-align:center;">
+        <button id="btn-letter-continue" class="btn btn-primary" type="button">Fold Letter &amp; Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="modal-pause" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:420px;text-align:center;">
+      <h2 class="modal-title">Paused</h2>
+      <div class="menu-buttons">
+        <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+        <button id="btn-pause-quilt" class="btn" type="button">Memory Book &amp; Quilt</button>
+        <button id="btn-pause-chapters" class="btn" type="button">Chapter Select</button>
+        <button id="btn-pause-title" class="btn" type="button">Return to Title</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kolam Pattern Mini-Game Modal -->
+  <div id="modal-kolam" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:460px;text-align:center;">
+      <h2 class="modal-title">Draw the Pongal Kolam</h2>
+      <p style="margin:0 0 8px;font-size:14px;">Click, tap, or drag across all 9 rice-flour dots to weave the traditional Pongal lotus Kolam!</p>
+      <div id="kolam-board">
+        <svg id="kolam-svg" viewBox="0 0 280 280" aria-hidden="true"></svg>
+        <div id="kolam-grid"></div>
+      </div>
+      <div id="kolam-status" style="font-size:15px;color:var(--marigold);margin-bottom:12px;">0 / 9 dots connected</div>
+      <button id="btn-close-kolam" class="btn btn-small" type="button">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Ending Cinematic Overlay -->
+  <div id="ending-overlay" class="hidden">
+    <div class="ending-card">
+      <div id="ending-kicker" class="title-kicker">Final Chapter • Republic Day</div>
+      <h2 id="ending-title" class="modal-title" style="margin-bottom:8px;">One Thread, One India</h2>
+      <p id="ending-text" style="font-size:17px;line-height:1.55;margin:0 0 18px;"></p>
+      <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+        <button id="btn-ending-next" class="btn btn-primary" type="button">Continue</button>
+        <button id="btn-ending-replay" class="btn hidden" type="button">Return to Title</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
